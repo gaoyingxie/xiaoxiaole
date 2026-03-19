@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>消消乐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(8, 50px);
+            gap: 5px;
+        }
+        
+        .cell {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #f0f0f0;
+        }
+        
+        .cell:hover {
+            transform: scale(1.1);
+        }
+        
+        .cell.selected {
+            background: #ffd700;
+            box-shadow: 0 0 20px #ffd700;
+        }
+        
+        .score-board {
+            color: white;
+            margin-top: 20px;
+            font-size: 24px;
+        }
+        
+        .timer {
+            color: #ff6b6b;
+            margin-top: 10px;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎯 消消乐</h1>
+    <div class="game-container">
+        <div class="grid" id="grid"></div>
+    </div>
+    <div class="score-board">得分: <span id="score">0</span></div>
+    <div class="timer">剩余时间: <span id="time">60</span>秒</div>
+
+    <script>
+        const emojis = ['🍎', '🍊', '🍇', '🍓', '🍑', '🍉'];
+        const grid = document.getElementById('grid');
+        const scoreElement = document.getElementById('score');
+        const timeElement = document.getElementById('time');
+        let board = [];
+        let score = 0;
+        let selectedCell = null;
+        let timeLeft = 60;
+        let gameActive = true;
+
+        // 初始化游戏
+        function init() {
+            board = [];
+            for (let i = 0; i < 8; i++) {
+                board[i] = [];
+                for (let j = 0; j < 8; j++) {
+                    board[i][j] = emojis[Math.floor(Math.random() * emojis.length)];
+                }
+            }
+            render();
+            startTimer();
+        }
+
+        // 渲染网格
+        function render() {
+            grid.innerHTML = '';
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 8; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.textContent = board[i][j];
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    cell.onclick = () => handleClick(i, j);
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        // 处理点击
+        function handleClick(row, col) {
+            if (!gameActive) return;
+            
+            const cells = document.querySelectorAll('.cell');
+            const index = row * 8 + col;
+            const cell = cells[index];
+
+            if (selectedCell) {
+                const prevRow = selectedCell.row;
+                const prevCol = selectedCell.col;
+                
+                // 检查是否相邻
+                if (Math.abs(prevRow - row) + Math.abs(prevCol - col) === 1) {
+                    swap(prevRow, prevCol, row, col);
+                }
+                
+                // 清除选中状态
+                cells.forEach(c => c.classList.remove('selected'));
+                selectedCell = null;
+            } else {
+                selectedCell = { row, col };
+                cell.classList.add('selected');
+            }
+        }
+
+        // 交换元素
+        function swap(r1, c1, r2, c2) {
+            const temp = board[r1][c1];
+            board[r1][c1] = board[r2][c2];
+            board[r2][c2] = temp;
+            
+            const matches = findMatches();
+            if (matches.length > 0) {
+                removeMatches(matches);
+                score += matches.length * 10;
+                scoreElement.textContent = score;
+            } else {
+                // 如果没有匹配，交换回来
+                board[r2][c2] = board[r1][c1];
+                board[r1][c1] = temp;
+            }
+            render();
+        }
+
+        // 查找匹配
+        function findMatches() {
+            const matches = [];
+            
+            // 水平检查
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 6; j++) {
+                    if (board[i][j] === board[i][j+1] && board[i][j] === board[i][j+2]) {
+                        matches.push({row: i, col: j});
+                        matches.push({row: i, col: j+1});
+                        matches.push({row: i, col: j+2});
+                    }
+                }
+            }
+            
+            // 垂直检查
+            for (let i = 0; i < 6; i++) {
+                for (let j = 0; j < 8; j++) {
+                    if (board[i][j] === board[i+1][j] && board[i][j] === board[i+2][j]) {
+                        matches.push({row: i, col: j});
+                        matches.push({row: i+1, col: j});
+                        matches.push({row: i+2, col: j});
+                    }
+                }
+            }
+            
+            return matches;
+        }
+
+        // 移除匹配
+        function removeMatches(matches) {
+            matches.forEach(match => {
+                board[match.row][match.col] = null;
+            });
+            
+            // 下落和填充
+            setTimeout(() => {
+                for (let j = 0; j < 8; j++) {
+                    let writePos = 7;
+                    for (let i = 7; i >= 0; i--) {
+                        if (board[i][j] !== null) {
+                            board[writePos][j] = board[i][j];
+                            if (writePos !== i) board[i][j] = null;
+                            writePos--;
+                        }
+                    }
+                    // 填充新元素
+                    for (let i = writePos; i >= 0; i--) {
+                        board[i][j] = emojis[Math.floor(Math.random() * emojis.length)];
+                    }
+                }
+                render();
+                
+                // 继续检查新的匹配
+                const newMatches = findMatches();
+                if (newMatches.length > 0) {
+                    removeMatches(newMatches);
+                    score += newMatches.length * 10;
+                    scoreElement.textContent = score;
+                }
+            }, 300);
+        }
+
+        // 计时器
+        function startTimer() {
+            const timer = setInterval(() => {
+                timeLeft--;
+                timeElement.textContent = timeLeft;
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    gameActive = false;
+                    alert('游戏结束！得分: ' + score);
+                }
+            }, 1000);
+        }
+
+        init();
+    </script>
+</body>
+</html>
